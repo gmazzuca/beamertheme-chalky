@@ -1,0 +1,21 @@
+# LaTeX build files
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+
+# Compiled decks (the preview in docs/ is kept)
+/*.pdf
+
+.DS_Store
+__pycache__/

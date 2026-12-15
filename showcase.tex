@@ -1,0 +1,154 @@
+% !TEX program = lualatex
+% Every feature of the Chalky theme, one per slide. Copy what you need.
+\documentclass[aspectratio=169,10pt]{beamer}
+\makeatletter\def\input@path{{chalky/}}\makeatother
+
+\usetheme[footline=number]{Chalky}
+
+\usepackage{tikz-cd}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\hypersetup{colorlinks=true, urlcolor=ChalkSky, linkcolor=ChalkMint, citecolor=ChalkGold}
+
+\title{The Chalky Beamer Theme}
+\subtitle{Slides that look like a blackboard lecture}
+\author{Guido Mazzuca}
+\institute{Department of Mathematics, Tulane University}
+\date{Version 1.0.0}
+\jointwork{Compiled with LuaLaTeX. All fonts and images are bundled.}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\begin{frame}{Math, Colors \& Annotations}{The Korteweg--de Vries equation}
+  Color any piece of an equation, then point at it:
+  \vspace{0.25em}
+  \[
+    u_t \;+\;
+    \tikzmarknode{nl}{\cred{6 u\, u_x}} \;+\;
+    \tikzmarknode{disp}{\cblue{u_{xxx}}} \;=\; 0.
+  \]
+  \begin{tikzpicture}[remember picture, overlay]
+    \draw[chalk arrow, ChalkCoral]
+      ($(nl.south)+(-6pt,-1.5pt)$) to[out=-105, in=10] ++(-0.7,-0.55)
+      node[left, font=\scriptsize, text=ChalkCoral] {nonlinear steepening};
+    \draw[chalk arrow, ChalkSky]
+      ($(disp.south)+(4pt,-1.5pt)$) to[out=-75, in=170] ++(0.7,-0.55)
+      node[right, font=\scriptsize, text=ChalkSky] {linear dispersion};
+  \end{tikzpicture}
+
+  \vspace{1.4em}
+  Fraction bars and radicals are drawn in chalk too:
+  \[
+    \hat{u}(k) = \frac{1}{\sqrt{2\pi}} \int_{-\infty}^{\infty} e^{-ikx}\, u(x)\, \mathrm{d}x,
+    \qquad
+    \mathcal{L} = \begin{pmatrix} \partial_x & -\lambda \\ 1 & \partial_x \end{pmatrix},
+    \qquad
+    \lambda \in \mathbb{R}.
+  \]
+  Four ways to mark up a formula:
+  \[
+    \chalkcircle{\frac{n(n+1)}{2}}
+    \qquad \chalkboxinline{E = mc^2}
+    \qquad \chalkunderline{\det(L - \lambda) = 0}
+    \qquad \chalkstrike{\varepsilon\, u_{xxxx}}
+  \]
+\end{frame}
+
+\begin{frame}{Blocks \& Lists}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Block}
+        Let $u_0 \in H^2(\mathbb{T})$ be a finite-gap initial datum. Then the Lax
+        spectrum lies in $\mathbb{R} \setminus \bigcup_j (\alpha_j, \beta_j)$.
+      \end{block}
+      \begin{exampleblock}{Example block}
+        \begin{itemize}
+          \item \byellow{Standard Beamer} blocks and lists.
+          \item \bblue{Nothing new} to learn:
+            \begin{itemize}
+              \item \texttt{theorem} and \texttt{proof} work too.
+            \end{itemize}
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Alert block}
+        What happens when infinitely many spectral bands accumulate at $\lambda = 0$?
+      \end{alertblock}
+      \begin{chalkbox}[ChalkGold]{\texttt{chalkbox}: any color}
+        \begin{enumerate}
+          \item Deform the contour.
+          \item Solve the model problem.
+          \item Estimate the error.
+        \end{enumerate}
+      \end{chalkbox}
+      \begin{chalknote}[ChalkMint]
+        \small A \texttt{chalknote} is a box without a title.
+      \end{chalknote}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Diagrams}{TikZ on the left, tikz-cd on the right}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \tikzset{stage/.style={chalk box, text width=3.5cm, align=center}}
+        \node[stage, draw=ChalkSky] (a)
+          {\bblue{Initial problem}\\ $M_+(z) = M_-(z) J(z)$};
+        \node[stage, draw=ChalkGold, below=0.7cm of a] (b)
+          {\byellow{Conjugate by $e^{tg(z)}$}\\ Open lenses on $\Sigma$};
+        \node[stage, draw=ChalkMint, below=0.7cm of b] (c)
+          {\bgreen{Model and error}\\ $R(z) = I + \mathcal{O}(t^{-1/2})$};
+        \draw[chalk arrow] (a) -- (b);
+        \draw[chalk arrow, ChalkMint] (b) -- (c);
+        \draw[chalk arrow, ChalkCoral] (c.east) to[out=20, in=-20]
+          node[right, font=\scriptsize, text=ChalkCoral] {undo} (a.east);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzcd}[chalk cd, row sep=1.6cm, column sep=1.9cm]
+        u_0(x) \arrow[r, "\text{scattering}", ChalkSky]
+               \arrow[d, "\text{KdV flow}"', ChalkGold]
+          & r_0(k) \arrow[d, "e^{8ik^3 t}", ChalkCoral] \\
+        u(x,t) & r(k,t) \arrow[l, "\text{inverse}", ChalkMint]
+      \end{tikzcd}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Plots}{pgfplots with the chalkplot style}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      chalkplot,
+      width=0.82\linewidth, height=6cm,
+      xmin=-6, xmax=6, ymin=-1.1, ymax=2.3,
+      xlabel={$x$}, ylabel={$u(x,t)$},
+      legend pos=north east
+    ]
+      \addplot+[domain=-6:6, samples=120] {2 / (cosh(x))^2};
+      \addlegendentry{soliton}
+      \addplot+[domain=-6:6, samples=120] {0.65 * cos(deg(2*x)) * exp(-0.08*x*x)};
+      \addlegendentry{dispersive wave}
+    \end{axis}
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering
+  {\chalktitlefont\color{ChalkMint}\Huge Thank You!}\par
+  \vspace{0.4em}
+  \chalkdivider[8.5cm][ChalkMint!85]\par
+  \vspace{0.8em}
+  \videobadge{https://github.com/gmazzuca/beamertheme-chalky}{Get the theme on GitHub}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,53 @@
+% !TEX program = lualatex
+\documentclass[aspectratio=169,10pt]{beamer}
+
+% Lets LaTeX find the theme inside the chalky/ subfolder. Not needed (but
+% harmless) if the theme is installed or its files sit next to this one.
+\makeatletter\def\input@path{{chalky/}}\makeatother
+
+\usetheme[footline=number]{Chalky}
+% For dark ink on a white background, add mode=whiteboard to the options above.
+
+\hypersetup{colorlinks=true, urlcolor=ChalkSky, linkcolor=ChalkMint, citecolor=ChalkGold}
+
+\title{Title of Your Talk}
+\subtitle{An optional subtitle}
+\author{Your Name}
+\institute{Your University}
+\date{\today}
+\jointwork{Joint work with A.~Coauthor}   % optional line under the date
+% \deptlogo{logo.png}                     % optional logo, bottom right
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\begin{frame}{First Slide}{An optional frame subtitle}
+  \begin{itemize}
+    \item Color works in text, \cgreen{like this}, and in math: $\cblue{a^2} + \cred{b^2} = \cyellow{c^2}$.
+    \item Bold colors are for prose: \bblue{important}.
+  \end{itemize}
+
+  \medskip
+  \begin{block}{Theorem}
+    For every $n \ge 1$,
+    \[
+      \sum_{k=1}^{n} k = \chalkcircle{\frac{n(n+1)}{2}}.
+    \]
+  \end{block}
+\end{frame}
+
+\begin{frame}{A Diagram}
+  \centering
+  \begin{tikzpicture}
+    \node[chalk box, draw=ChalkSky]                   (a) {Problem};
+    \node[chalk box, draw=ChalkGold, right=2cm of a]  (b) {Idea};
+    \node[chalk box, draw=ChalkMint, right=2cm of b]  (c) {Solution};
+    \draw[chalk arrow] (a) -- (b);
+    \draw[chalk arrow] (b) -- (c);
+  \end{tikzpicture}
+\end{frame}
+
+\end{document}

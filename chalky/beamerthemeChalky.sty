@@ -1,0 +1,521 @@
+% beamerthemeChalky.sty -- a hand-drawn chalkboard theme for Beamer (LuaLaTeX)
+% Copyright (c) 2026 Guido Mazzuca. MIT License, see LICENSE.
+% The fonts in fonts/ are third-party work under the SIL OFL 1.1.
+\NeedsTeXFormat{LaTeX2e}[2022-06-01]
+\ProvidesPackage{beamerthemeChalky}[2026/12/15 v1.0.0 Chalkboard Beamer theme]
+\mode<presentation>
+
+% ============================================================================
+% Engine Guard (Cross-platform LuaLaTeX requirement)
+% ============================================================================
+\RequirePackage{iftex}
+\RequireLuaTeX
+
+% ============================================================================
+% Package Options (l3keys)
+% ============================================================================
+\ExplSyntaxOn
+\tl_new:N \l_chalky_texture_tl
+\tl_new:N \l_chalky_mode_tl
+\tl_new:N \l_chalky_footline_tl
+\tl_new:N \l_chalky_fontdir_tl
+\tl_new:N \l_chalky_assetdir_tl
+\tl_new:N \l_chalky_logo_tl
+\tl_new:N \l_chalky_logoheight_tl
+\tl_new:N \l_chalky_logoopacity_tl
+\bool_new:N \l_chalky_rules_bool
+\bool_new:N \l_chalky_whiteboard_bool
+\bool_new:N \l_chalky_footnum_bool
+
+\keys_define:nn { chalky }
+  {
+    texture .choices:nn = { high, medium, low, none }
+      { \tl_set_eq:NN \l_chalky_texture_tl \l_keys_choice_tl },
+    texture .initial:n = medium,
+
+    chalkrules .bool_set:N = \l_chalky_rules_bool,
+    chalkrules .initial:n = true,
+
+    mode .choices:nn = { blackboard, whiteboard }
+      {
+        \tl_set_eq:NN \l_chalky_mode_tl \l_keys_choice_tl
+        \str_if_eq:VnTF \l_chalky_mode_tl { whiteboard }
+          { \bool_set_true:N \l_chalky_whiteboard_bool }
+          { \bool_set_false:N \l_chalky_whiteboard_bool }
+      },
+    mode .initial:n = blackboard,
+
+    footline .choices:nn = { none, number }
+      {
+        \tl_set_eq:NN \l_chalky_footline_tl \l_keys_choice_tl
+        \str_if_eq:VnTF \l_chalky_footline_tl { number }
+          { \bool_set_true:N \l_chalky_footnum_bool }
+          { \bool_set_false:N \l_chalky_footnum_bool }
+      },
+    footline .initial:n = none,
+
+    fontdir .tl_set:N = \l_chalky_fontdir_tl,
+    fontdir .initial:n = {},
+
+    assetdir .tl_set:N = \l_chalky_assetdir_tl,
+    assetdir .initial:n = {},
+
+    logo .tl_set:N = \l_chalky_logo_tl,
+    logo .initial:n = {},
+
+    logoheight .tl_set:N = \l_chalky_logoheight_tl,
+    logoheight .initial:n = 0.65cm,
+
+    logoopacity .tl_set:N = \l_chalky_logoopacity_tl,
+    logoopacity .initial:n = 0.85,
+  }
+
+\ProcessKeyOptions[chalky]
+
+% Expose LaTeX2e macros for paths, grain opacity, logo, and boolean flags
+\edef\chalky@optfontdir{\tl_to_str:N \l_chalky_fontdir_tl}
+\edef\chalky@optassetdir{\tl_to_str:N \l_chalky_assetdir_tl}
+\edef\chalky@logofile{\tl_to_str:N \l_chalky_logo_tl}
+\edef\chalky@logoheight{\tl_to_str:N \l_chalky_logoheight_tl}
+\edef\chalky@logoopacity{\tl_to_str:N \l_chalky_logoopacity_tl}
+
+\str_case:Vn \l_chalky_texture_tl
+  {
+    { high }   { \newcommand{\chalky@grainopacity}{0.95} }
+    { medium } { \newcommand{\chalky@grainopacity}{0.68} }
+    { low }    { \newcommand{\chalky@grainopacity}{0.38} }
+    { none }   { \newcommand{\chalky@grainopacity}{0} }
+  }
+
+\newif\ifchalky@whiteboard
+\bool_if:NTF \l_chalky_whiteboard_bool
+  { \chalky@whiteboardtrue }
+  { \chalky@whiteboardfalse }
+
+\newif\ifchalky@rules
+\bool_if:NTF \l_chalky_rules_bool
+  { \chalky@rulestrue }
+  { \chalky@rulesfalse }
+
+\newif\ifchalky@footnum
+\bool_if:NTF \l_chalky_footnum_bool
+  { \chalky@footnumtrue }
+  { \chalky@footnumfalse }
+\ExplSyntaxOff
+
+% \blackorwhite{<in mode=blackboard>}{<in mode=whiteboard>}
+\ifchalky@whiteboard
+  \newcommand{\blackorwhite}[2]{#2}
+\else
+  \newcommand{\blackorwhite}[2]{#1}
+\fi
+
+% ============================================================================
+% Locate the bundled files
+%
+% Everything is found relative to THIS file, so the theme works the same when
+% it sits next to main.tex, in a subfolder (via \input@path), or in a texmf
+% tree. Files moved elsewhere in a texmf tree are found through kpathsea.
+% ============================================================================
+\directlua{
+  local here = (status.filename or ""):gsub("\string\\", "/"):match("^(.*/)") or ""
+  local file = here .. "chalky.lua"
+  if not lfs.isfile(file) then file = kpse.find_file("chalky.lua", "lua") end
+  package.loaded["chalky"] = file and dofile(file) or false
+  if file then package.loaded["chalky"].home = here end
+}
+\ifnum\directlua{tex.sprint(package.loaded["chalky"] and 1 or 0)}=0
+  \PackageError{beamerthemeChalky}{chalky.lua not found}{%
+    Keep chalky.lua in the same folder as beamerthemeChalky.sty.}%
+  \expandafter\endinput
+\fi
+
+% \chalky@locate\macro{<file>}{<subfolder>}{<user folder or empty>}
+% defines \macro as the folder (with trailing slash) that contains <file>.
+\newcommand{\chalky@locate}[4]{%
+  \edef#1{\directlua{require("chalky").print_dir(
+    "\luaescapestring{#2}", "\luaescapestring{#3}", "\luaescapestring{#4}")}}%
+  \ifx#1\@empty
+    \PackageError{beamerthemeChalky}{Cannot find '#2'.\MessageBreak
+      Copy the whole '#3' folder next to beamerthemeChalky.sty}{%
+      The theme is the entire 'chalky' folder: 3 files plus fonts/ and assets/.}%
+  \fi
+}
+\chalky@locate\chalky@titlefontdir{chawp.otf}{fonts}{\chalky@optfontdir}
+\chalky@locate\chalky@textfontdir{PatrickHand-Regular.ttf}{fonts}{\chalky@optfontdir}
+\chalky@locate\chalky@mathfontdir{ChalkEulerMath-Regular.otf}{fonts}{\chalky@optfontdir}
+\chalky@locate\chalky@slatedir{chalky-slate.jpg}{assets}{\chalky@optassetdir}
+\chalky@locate\chalky@graindir{chalky-grain.png}{assets}{\chalky@optassetdir}
+
+% ============================================================================
+% Typography Order: professionalfonts BEFORE unicode-math
+% ============================================================================
+\usefonttheme{professionalfonts}
+\RequirePackage{amsmath}
+\RequirePackage{mathtools}
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+\RequirePackage{xcolor}
+\RequirePackage[skins]{tcolorbox}
+\RequirePackage{graphicx}
+
+% ============================================================================
+% Chalk Color Palette (Blackboard vs. Whiteboard)
+% ============================================================================
+\ifchalky@whiteboard
+  \definecolor{ChalkBG}{HTML}{FFFFFF}
+  \definecolor{ChalkSlate}{HTML}{F3F5F4}
+  \definecolor{ChalkWhite}{HTML}{1E2422}
+  \definecolor{ChalkMuted}{HTML}{5C6663}
+  \definecolor{ChalkMint}{HTML}{197848}
+  \definecolor{ChalkSky}{HTML}{0B6E99}
+  \definecolor{ChalkGold}{HTML}{9A6700}
+  \definecolor{ChalkCoral}{HTML}{B83330}
+\else
+  \definecolor{ChalkBG}{HTML}{121716}
+  \definecolor{ChalkSlate}{HTML}{1B2321}
+  \definecolor{ChalkWhite}{HTML}{F2EFE9}
+  \definecolor{ChalkMuted}{HTML}{A9B4B0}
+  \definecolor{ChalkMint}{HTML}{84D9A2}   % Green
+  \definecolor{ChalkSky}{HTML}{7AD7F0}    % Blue
+  \definecolor{ChalkGold}{HTML}{F4D35E}   % Yellow
+  \definecolor{ChalkCoral}{HTML}{F28482}  % Red
+\fi
+
+% ============================================================================
+% Color Shortcuts (safe in BOTH text and math mode)
+% ============================================================================
+\newcommand{\cblue}[1]{{\color{ChalkSky}#1}}
+\newcommand{\cred}[1]{{\color{ChalkCoral}#1}}
+\newcommand{\cgreen}[1]{{\color{ChalkMint}#1}}
+\newcommand{\cyellow}[1]{{\color{ChalkGold}#1}}
+\newcommand{\cwhite}[1]{{\color{ChalkWhite}#1}}
+\newcommand{\cmuted}[1]{{\color{ChalkMuted}#1}}
+
+\newcommand{\bblue}[1]{{\color{ChalkSky}\textbf{#1}}}
+\newcommand{\bred}[1]{{\color{ChalkCoral}\textbf{#1}}}
+\newcommand{\bgreen}[1]{{\color{ChalkMint}\textbf{#1}}}
+\newcommand{\byellow}[1]{{\color{ChalkGold}\textbf{#1}}}
+\newcommand{\bwhite}[1]{{\color{ChalkWhite}\textbf{#1}}}
+
+% ============================================================================
+% Chalky TikZ Styles, Arrows, tikz-cd, pgfplots & Equation Callouts
+% ============================================================================
+\RequirePackage{chalky-tikz}
+
+% ============================================================================
+% Bundled Chalk Fonts (no system fonts needed)
+% ============================================================================
+\setmainfont{PatrickHand-Regular.ttf}[
+  Path = \chalky@textfontdir,
+  Scale = 1.08,
+  AutoFakeBold = 1.4,
+  AutoFakeSlant = 0.18
+]
+\setsansfont{PatrickHand-Regular.ttf}[
+  Path = \chalky@textfontdir,
+  Scale = 1.08,
+  AutoFakeBold = 1.4,
+  AutoFakeSlant = 0.18
+]
+% CHAWP lacks many accented letters (as in Erdos with its double acute);
+% borrow those from Patrick Hand (as capitals, since CHAWP is all caps)
+% instead of silently dropping them.
+\directlua{
+  require("chalky").add_title_fallback("\luaescapestring{\chalky@textfontdir}PatrickHand-Regular.ttf")
+}
+\newfontfamily\chalktitlefont{chawp.otf}[
+  Path = \chalky@titlefontdir,
+  Scale = 0.95,
+  RawFeature = {fallback=chalkytitle}
+]
+\setmathfont{ChalkEulerMath-Regular.otf}[Path = \chalky@mathfontdir]
+
+\IfFontExistsTF{lmmono10-regular.otf}{%
+  \setmonofont{lmmono10-regular.otf}[Scale=0.92, BoldFont=lmmono10-regular.otf]%
+}{}
+
+% ============================================================================
+% Optional LuaTeX Chalk Math Rules (\frac, \sqrt, \overline, etc.)
+% ============================================================================
+\ifchalky@rules
+  \directlua{require("chalky").enable_chalk_rules()}
+\fi
+
+% ============================================================================
+% Base Beamer Colors & Typography
+% ============================================================================
+\setbeamercolor{background canvas}{bg=ChalkBG}
+\setbeamercolor{normal text}{fg=ChalkWhite, bg=ChalkBG}
+\setbeamercolor{structure}{fg=ChalkMint}
+\setbeamercolor{alerted text}{fg=ChalkCoral}
+\setbeamercolor{example text}{fg=ChalkMint}
+
+\setbeamercolor{title}{fg=ChalkGold}
+\setbeamercolor{subtitle}{fg=ChalkWhite}
+\setbeamercolor{author}{fg=ChalkMint}
+\setbeamercolor{institute}{fg=ChalkMuted}
+\setbeamercolor{date}{fg=ChalkMuted}
+
+\setbeamercolor{frametitle}{fg=ChalkGold, bg=}
+\setbeamercolor{framesubtitle}{fg=ChalkMuted, bg=}
+
+\setbeamercolor{block title}{fg=ChalkSky, bg=ChalkSlate}
+\setbeamercolor{block body}{fg=ChalkWhite, bg=ChalkSlate!70!ChalkBG}
+\setbeamercolor{block title alerted}{fg=ChalkCoral, bg=ChalkSlate}
+\setbeamercolor{block body alerted}{fg=ChalkWhite, bg=ChalkSlate!70!ChalkBG}
+\setbeamercolor{block title example}{fg=ChalkMint, bg=ChalkSlate}
+\setbeamercolor{block body example}{fg=ChalkWhite, bg=ChalkSlate!70!ChalkBG}
+
+\setbeamerfont{title}{family=\chalktitlefont, size=\LARGE}
+\setbeamerfont{subtitle}{size=\large}
+\setbeamerfont{frametitle}{family=\chalktitlefont, size=\Large}
+\setbeamerfont{block title}{size=\normalsize, series=\bfseries}
+
+% Clean slide chrome
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0.8cm, text margin right=0.8cm}
+
+\ifchalky@footnum
+  \setbeamertemplate{footline}{%
+    \if\relax\detokenize\expandafter{\chalky@logofile}\relax
+      \hfill
+      {\scriptsize\color{ChalkMuted}\insertframenumber\,/\,\inserttotalframenumber}%
+      \hspace*{0.7cm}\vspace*{0.3cm}%
+    \else
+      \hspace*{0.7cm}%
+      {\scriptsize\color{ChalkMuted}\insertframenumber\,/\,\inserttotalframenumber}%
+      \hfill\vspace*{0.3cm}%
+    \fi
+  }
+\else
+  \setbeamertemplate{footline}{}
+\fi
+
+% ============================================================================
+% Chalky Itemize & Enumerate Markers
+% ============================================================================
+\setbeamertemplate{itemize item}{%
+  \tikz[baseline=-0.1ex]{
+    \draw[ChalkMint, line width=0.85pt, line cap=round, line join=round]
+      (0,-0.32ex) -- (0.85ex,0.38ex) -- (0,1.08ex) -- cycle;
+  }%
+}
+\setbeamertemplate{itemize subitem}{%
+  \tikz[baseline=-0.2ex]{
+    \fill[ChalkSky, opacity=0.85] (0,0.35ex) circle (0.32ex);
+    \draw[ChalkSky, line width=0.5pt] (0,0.35ex) circle (0.35ex);
+  }%
+}
+\setbeamertemplate{bibliography item}{\insertbiblabel}
+\setbeamertemplate{enumerate item}{\textcolor{ChalkGold}{\bfseries\insertenumlabel.}}
+
+% ============================================================================
+% Optional Bottom-Right Department Logo (silent no-op if file is missing)
+% ============================================================================
+\NewDocumentCommand{\deptlogo}{ O{0.65cm} m }{%
+  \renewcommand{\chalky@logoheight}{#1}%
+  \renewcommand{\chalky@logofile}{#2}%
+}
+
+\newcommand{\chalky@drawlogo}[1]{%
+  \put(\dimexpr\paperwidth-0.45cm\relax, 0.28cm){%
+    \makebox(0,0)[rb]{%
+      \begin{tikzpicture}[inner sep=0pt, outer sep=0pt]
+        \node[inner sep=0pt, opacity=\chalky@logoopacity]
+          {\includegraphics[height=\chalky@logoheight, keepaspectratio]{#1}};
+      \end{tikzpicture}%
+    }%
+  }%
+}
+
+\newcommand{\chalky@maybelogo}{%
+  \if\relax\detokenize\expandafter{\chalky@logofile}\relax\else
+    \IfFileExists{\chalky@logofile}{%
+      \chalky@drawlogo{\chalky@logofile}%
+    }{%
+      \IfFileExists{\chalky@logofile.png}{%
+        \chalky@drawlogo{\chalky@logofile.png}%
+      }{%
+        \IfFileExists{\chalky@logofile.pdf}{%
+          \chalky@drawlogo{\chalky@logofile.pdf}%
+        }{%
+          \IfFileExists{\chalky@logofile.jpg}{%
+            \chalky@drawlogo{\chalky@logofile.jpg}%
+          }{%
+            \IfFileExists{\chalky@logofile.jpeg}{%
+              \chalky@drawlogo{\chalky@logofile.jpeg}%
+            }{}%
+          }%
+        }%
+      }%
+    }%
+  \fi
+}
+
+% ============================================================================
+% Chalkboard Slate Background, Optional Logo & Foreground Chalk-Grain Overlay
+% ============================================================================
+\usebackgroundtemplate{%
+  \begin{picture}(\paperwidth,\paperheight)(0,0)%
+    \ifchalky@whiteboard\else
+      \put(0,0){\includegraphics[width=\paperwidth, height=\paperheight]{\chalky@slatedir chalky-slate.jpg}}%
+    \fi
+    \chalky@maybelogo
+  \end{picture}%
+}
+
+\ifchalky@whiteboard\else
+  \ifdim\chalky@grainopacity pt>0pt
+    \AddToHook{shipout/foreground}{%
+      \put(0,0){%
+        \begin{tikzpicture}[inner sep=0pt, outer sep=0pt]
+          \node[anchor=north west, inner sep=0pt, opacity=\chalky@grainopacity]
+            {\includegraphics[width=\paperwidth, height=\paperheight]{\chalky@graindir chalky-grain.png}};
+        \end{tikzpicture}%
+      }%
+    }
+  \fi
+\fi
+
+% ============================================================================
+% Chalky Beamer Blocks via tcolorbox + Free-Form chalkbox / chalknote
+% ============================================================================
+\tcbset{
+  chalkblock/.style={
+    enhanced,
+    frame hidden,
+    interior hidden,
+    boxrule=0pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    toptitle=3pt, bottomtitle=2.5pt,
+    fonttitle=\bfseries\normalsize,
+    coltitle=#1,
+    coltext=ChalkWhite,
+    before skip=3.5pt, after skip=3.5pt,
+    underlay={%
+      \fill[ChalkSlate!72!ChalkBG, fill opacity=0.85, rounded corners=3pt]
+        (frame.south west) rectangle (frame.north east);
+    },
+    overlay={%
+      \draw[#1!85!ChalkWhite, line width=1.05pt, chalk stroke]
+        (frame.south west) rectangle (frame.north east);
+      \draw[#1!65!ChalkWhite, line width=0.85pt, chalk stroke]
+        ($(interior.north west)+(2pt,1pt)$) -- ($(interior.north east)+(-2pt,1pt)$);
+    }
+  },
+  chalknotitle/.style={
+    enhanced,
+    frame hidden,
+    interior hidden,
+    boxrule=0pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    coltext=ChalkWhite,
+    before skip=3.5pt, after skip=3.5pt,
+    underlay={%
+      \fill[ChalkSlate!72!ChalkBG, fill opacity=0.85, rounded corners=3pt]
+        (frame.south west) rectangle (frame.north east);
+    },
+    overlay={%
+      \draw[#1!85!ChalkWhite, line width=1.05pt, chalk stroke]
+        (frame.south west) rectangle (frame.north east);
+    }
+  }
+}
+
+\setbeamertemplate{block begin}{%
+  \ifx\insertblocktitle\@empty
+    \tcolorbox[chalknotitle=ChalkSky]%
+  \else
+    \tcolorbox[chalkblock=ChalkSky, title={\insertblocktitle}]%
+  \fi
+}
+\setbeamertemplate{block end}{\endtcolorbox}
+
+\setbeamertemplate{block example begin}{%
+  \ifx\insertblocktitle\@empty
+    \tcolorbox[chalknotitle=ChalkMint]%
+  \else
+    \tcolorbox[chalkblock=ChalkMint, title={\insertblocktitle}]%
+  \fi
+}
+\setbeamertemplate{block example end}{\endtcolorbox}
+
+\setbeamertemplate{block alerted begin}{%
+  \ifx\insertblocktitle\@empty
+    \tcolorbox[chalknotitle=ChalkCoral]%
+  \else
+    \tcolorbox[chalkblock=ChalkCoral, title={\insertblocktitle}]%
+  \fi
+}
+\setbeamertemplate{block alerted end}{\endtcolorbox}
+
+\newtcolorbox{chalkbox}[2][ChalkGold]{chalkblock={#1}, title={#2}}
+\newtcolorbox{chalknote}[1][ChalkMint]{chalknotitle={#1}}
+
+% ============================================================================
+% Frame Title & Title Page with Hand-Drawn Chalk Dividers
+% ============================================================================
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.28em}%
+  \begin{beamercolorbox}[wd=\textwidth, sep=0pt]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle\par%
+    \nointerlineskip\vspace{0.22em}%
+    \begin{tikzpicture}
+      \draw[ChalkMint!75, line width=1.05pt, chalk stroke] (0,0) -- (\textwidth-1.5pt,0);
+    \end{tikzpicture}\par%
+    \ifx\insertframesubtitle\@empty\else%
+      \nointerlineskip\vspace{0.28em}%
+      {\normalfont\scriptsize\color{ChalkMuted}\insertframesubtitle\par}%
+    \fi%
+  \end{beamercolorbox}%
+  \vspace*{-0.15em}%
+}
+
+\newcommand{\@jointwork}{}
+\newcommand{\jointwork}[1]{\renewcommand{\@jointwork}{#1}}
+
+\setbeamertemplate{title page}{%
+  \vfill
+  \begin{center}
+    \usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par
+    \vspace{0.35em}
+    \usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par
+    \nointerlineskip\vspace{0.45em}
+    \chalkdivider[9.0cm][ChalkMint!85]\par
+    \vspace{0.65em}
+    \usebeamerfont{author}\usebeamercolor[fg]{author}\insertauthor\par
+    \vspace{0.25em}
+    \usebeamerfont{institute}\usebeamercolor[fg]{institute}\insertinstitute\par
+    \vspace{0.45em}
+    \usebeamerfont{date}\usebeamercolor[fg]{date}\insertdate\par
+    \ifx\@jointwork\@empty\else
+      \vspace{1.2em}
+      {\scriptsize\color{ChalkMuted}\@jointwork\par}
+    \fi
+  \end{center}
+  \vfill
+}
+
+% ============================================================================
+% Reusable Chalky Figure & Video Helpers
+% ============================================================================
+\providecommand{\plotcard}[2][0.95\linewidth]{%
+  \begin{tikzpicture}
+    \node[draw=ChalkMuted!75, line width=0.95pt, chalk stroke,
+          fill=white, inner sep=3pt] {\includegraphics[width=#1]{#2}};
+  \end{tikzpicture}%
+}
+
+\providecommand{\videobadge}[2]{%
+  \href{#1}{%
+    \begin{tikzpicture}[baseline=(n.base)]
+      \node[draw=ChalkGold!85, line width=0.9pt, chalk stroke, fill=ChalkSlate,
+            fill opacity=0.90, text opacity=1,
+            inner xsep=6pt, inner ysep=2.5pt, font=\scriptsize\bfseries,
+            text=ChalkGold] (n) {$\blacktriangleright$\; #2};
+    \end{tikzpicture}%
+  }%
+}
+
+\mode<all>

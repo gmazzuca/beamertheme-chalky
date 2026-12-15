@@ -1,0 +1,189 @@
+% chalky-tikz.sty -- chalk strokes for TikZ, tikz-cd and pgfplots
+% Copyright (c) 2026 Guido Mazzuca. MIT License, see LICENSE.
+% Loaded by beamerthemeChalky; also usable on its own in any document class.
+\ProvidesPackage{chalky-tikz}[2026/12/15 v1.0.0 Chalk strokes for TikZ]
+
+\RequirePackage{tikz}
+\usetikzlibrary{
+  decorations.pathmorphing,
+  arrows.meta,
+  calc,
+  positioning,
+  tikzmark,
+  patterns
+}
+
+% Fallback palette in case loaded standalone
+\@ifundefinedcolor{ChalkBG}{\definecolor{ChalkBG}{HTML}{121716}}{}
+\@ifundefinedcolor{ChalkSlate}{\definecolor{ChalkSlate}{HTML}{1B2321}}{}
+\@ifundefinedcolor{ChalkWhite}{\definecolor{ChalkWhite}{HTML}{F2EFE9}}{}
+\@ifundefinedcolor{ChalkMuted}{\definecolor{ChalkMuted}{HTML}{A9B4B0}}{}
+\@ifundefinedcolor{ChalkMint}{\definecolor{ChalkMint}{HTML}{84D9A2}}{}
+\@ifundefinedcolor{ChalkSky}{\definecolor{ChalkSky}{HTML}{7AD7F0}}{}
+\@ifundefinedcolor{ChalkGold}{\definecolor{ChalkGold}{HTML}{F4D35E}}{}
+\@ifundefinedcolor{ChalkCoral}{\definecolor{ChalkCoral}{HTML}{F28482}}{}
+
+% ============================================================================
+% Fast Multi-Pass Chalk Strokes & Shapes (viewer-friendly, zero dot-bloat)
+% ============================================================================
+% The wobble is random. Restart the random sequence once per slide, seeded by
+% the frame number, so a stroke keeps its shape across the overlays of a frame
+% instead of jittering at every \pause.
+\newcommand{\chalky@seedpage}{}
+\newcommand{\chalky@seed}{%
+  \ifcsname c@framenumber\endcsname
+    \edef\chalky@tmp{\the\c@page}%
+    \ifx\chalky@tmp\chalky@seedpage\else
+      \global\let\chalky@seedpage\chalky@tmp
+      \pgfmathsetseed{\numexpr 1000+7*\c@framenumber\relax}%
+      \global\let\pgfmath@rnd@z\pgfmath@rnd@z
+    \fi
+  \fi
+}
+
+\tikzset{
+  chalk stroke/.style={
+    /utils/exec=\chalky@seed,
+    line cap=round,
+    line join=round,
+    decorate,
+    decoration={random steps, segment length=4.5pt, amplitude=0.55pt},
+    draw opacity=0.92,
+    postaction={
+      draw,
+      line width=1.75pt,
+      draw opacity=0.22,
+      decorate,
+      decoration={random steps, segment length=3.2pt, amplitude=0.75pt}
+    },
+    postaction={
+      draw,
+      line width=0.85pt,
+      draw opacity=0.30,
+      dash pattern=on 2.2pt off 1.1pt on 0.9pt off 1.4pt,
+      decorate,
+      decoration={random steps, segment length=3.8pt, amplitude=0.45pt}
+    }
+  },
+  chalk/.style={draw=ChalkWhite, line width=1.1pt, chalk stroke},
+  chalk thick/.style={draw=ChalkWhite, line width=1.8pt, chalk stroke},
+  chalk thin/.style={draw=ChalkWhite, line width=0.75pt, chalk stroke},
+  chalk dashed/.style={chalk, dash pattern=on 5pt off 3.5pt},
+  chalk arrow/.style={
+    chalk,
+    -{>[length=6.5pt, width=5.5pt, round]}
+  },
+  chalk stealth/.style={
+    chalk,
+    -{Stealth[length=6.5pt, width=5pt, round, inset=1.5pt]}
+  },
+  chalk box/.style={
+    chalk,
+    fill=ChalkSlate!55!ChalkBG,
+    fill opacity=0.88,
+    text opacity=1,
+    inner sep=6pt
+  },
+  chalk fill/.style={
+    fill opacity=0.18
+  }
+}
+
+% ============================================================================
+% Inline & Equation Chalk Annotations (safe in text & math modes)
+% ============================================================================
+\newcommand{\chalkcircle}[2][ChalkGold]{%
+  \tikz[baseline=(n.base)]{
+    \node[inner xsep=7pt, inner ysep=5pt] (n) {\ensuremath{\displaystyle #2}};
+    % One loop around the node; the end overshoots the start, as by hand
+    \draw[#1, line width=1.05pt, chalk stroke]
+      ($(n.north)+(-4pt,0pt)$)
+      .. controls ($(n.north)!0.78!(n.north east)$) and ($(n.east)!0.78!(n.north east)$) ..
+      (n.east)
+      .. controls ($(n.east)!0.78!(n.south east)$) and ($(n.south)!0.78!(n.south east)$) ..
+      (n.south)
+      .. controls ($(n.south)!0.78!(n.south west)$) and ($(n.west)!0.78!(n.south west)$) ..
+      (n.west)
+      .. controls ($(n.west)!0.78!(n.north west)$) and ($(n.north)!0.78!(n.north west)$) ..
+      ($(n.north)+(5pt,2pt)$);
+  }%
+}
+
+\newcommand{\chalkunderline}[2][ChalkCoral]{%
+  \tikz[baseline=(n.base)]{
+    \node[inner sep=1pt] (n) {\ensuremath{\displaystyle #2}};
+    \draw[#1, line width=1.1pt, chalk stroke]
+      ($(n.south west)+(-1pt,-1.5pt)$) -- ($(n.south east)+(1pt,-1.2pt)$);
+  }%
+}
+
+\newcommand{\chalkboxinline}[2][ChalkSky]{%
+  \tikz[baseline=(n.base)]{
+    \node[inner xsep=4pt, inner ysep=2.5pt] (n) {\ensuremath{\displaystyle #2}};
+    \draw[#1, line width=1.0pt, chalk stroke]
+      (n.south west) rectangle (n.north east);
+  }%
+}
+
+\newcommand{\chalkstrike}[2][ChalkCoral]{%
+  \tikz[baseline=(n.base)]{
+    \node[inner sep=1pt] (n) {\ensuremath{\displaystyle #2}};
+    \draw[#1, line width=1.2pt, chalk stroke]
+      ($(n.south west)+(-1pt,0pt)$) -- ($(n.north east)+(1pt,0pt)$);
+  }%
+}
+
+% Horizontal chalk divider helper: \chalkdivider[width][color]
+\NewDocumentCommand{\chalkdivider}{ O{8cm} O{ChalkMint!80} }{%
+  \begin{tikzpicture}
+    \draw[#2, line width=1.1pt, chalk stroke] (0,0) -- (#1,0);
+  \end{tikzpicture}%
+}
+
+% ============================================================================
+% Automatic tikz-cd & pgfplots Chalk Integration
+% ============================================================================
+\newcommand{\chalky@setup@tikzcd}{%
+  \tikzcdset{
+    chalk cd/.style={
+      every arrow/.append style={chalk arrow},
+      every label/.append style={font=\scriptsize}
+    }
+  }%
+}
+\@ifpackageloaded{tikz-cd}{\chalky@setup@tikzcd}{}
+\AddToHook{package/tikz-cd/after}{\chalky@setup@tikzcd}
+
+\newcommand{\chalky@setup@pgfplots}{%
+  \pgfplotscreateplotcyclelist{chalkcycle}{
+    {ChalkSky, line width=1.35pt, chalk stroke},
+    {ChalkGold, line width=1.35pt, chalk stroke},
+    {ChalkCoral, line width=1.35pt, chalk stroke},
+    {ChalkMint, line width=1.35pt, chalk stroke},
+    {ChalkWhite, line width=1.35pt, chalk stroke}
+  }%
+  \pgfplotsset{
+    chalkplot/.style={
+      axis line style={ChalkWhite, line width=1.0pt, chalk stroke},
+      tick style={ChalkMuted, line width=0.8pt, chalk stroke},
+      tick label style={font=\scriptsize, text=ChalkMuted},
+      label style={font=\small, text=ChalkWhite},
+      title style={font=\small\bfseries, text=ChalkGold},
+      grid=major,
+      major grid style={ChalkMuted, draw opacity=0.22, line width=0.55pt, dashed},
+      axis background/.style={fill=none},
+      legend style={
+        draw=ChalkMuted,
+        draw opacity=0.6,
+        fill=ChalkSlate!70!ChalkBG,
+        fill opacity=0.85,
+        text opacity=1,
+        text=ChalkWhite,
+        font=\scriptsize
+      },
+      cycle list name=chalkcycle
+    }
+  }%
+}
+\@ifpackageloaded{pgfplots}{\chalky@setup@pgfplots}{}
+\AddToHook{package/pgfplots/after}{\chalky@setup@pgfplots}
